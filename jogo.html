@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafio Flex-Align</title>
+    <!-- Incluindo Tailwind CSS para Estilização -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilização personalizada para o jogo */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Azul marinho escuro */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* --- ANIMAÇÕES E EFEITOS DE JOGO --- */
+
+        /* Animação para o item do jogador ao acertar */
+        @keyframes successBounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        /* Animação para o alvo, dando um pulso sutil */
+        @keyframes pulseGoal {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.45; }
+        }
+        
+        .success-animation {
+            animation: successBounce 0.5s ease-in-out 2; /* Roda duas vezes */
+        }
+        
+        .goal-pulse {
+            animation: pulseGoal 1.5s infinite alternate;
+        }
+
+        /* O contêiner principal do jogo - onde a mágica do flexbox acontece */
+        #flex-container {
+            width: 300px;
+            height: 300px;
+            border: 4px dashed #64748b; /* Borda tracejada para indicar o contêiner flex */
+            position: relative;
+            background-color: #1e293b; /* Azul mais claro para o fundo */
+            border-radius: 12px;
+            transition: all 0.5s ease, box-shadow 0.3s ease;
+        }
+
+        /* Item flexível que o jogador move */
+        .flex-item {
+            width: 50px;
+            height: 50px;
+            background-color: #22c55e; /* Verde vibrante */
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            transition: transform 0.5s ease; /* Transição para o movimento */
+        }
+
+        /* O alvo invisível que mostra onde o item DEVE ir */
+        #goal-item {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background-color: rgba(239, 68, 68, 0.3); /* Vermelho semi-transparente */
+            border: 2px dashed #ef4444; /* Borda vermelha tracejada */
+            border-radius: 8px;
+            z-index: 0;
+            transition: all 0.5s ease;
+        }
+    </style>
+</head>
+<body class="selection:bg-emerald-500 selection:text-white">
+
+    <div class="max-w-4xl w-full flex flex-col lg:flex-row gap-8">
+        
+        <!-- Contêiner Principal do Jogo (Onde o Flexbox é aplicado) -->
+        <div class="lg:w-1/2 p-4 flex flex-col items-center">
+            <h2 class="text-xl font-semibold mb-4 text-white">Contêiner Flex: Mova o Item Verde</h2>
+            <div id="flex-container" class="flex">
+                <!-- O Alvo: Posicionado estaticamente dentro do contêiner para visualização do jogador -->
+                <div id="goal-item" class="absolute"></div>
+                
+                <!-- O Item do Jogador: Movido pelas classes flexbox -->
+                <div id="player-item" class="flex-item">FLEX</div>
+            </div>
+            
+            <div id="feedback" class="mt-6 p-3 rounded-lg text-center font-bold text-lg hidden w-full"></div>
+            
+            <div class="mt-6 flex gap-4">
+                 <div class="text-white text-lg font-bold">Pontuação: <span id="score">0</span></div>
+            </div>
+        </div>
+
+        <!-- Controles e Instruções -->
+        <div class="lg:w-1/2 bg-gray-800 p-6 rounded-xl shadow-2xl">
+            <h1 class="text-3xl font-bold text-emerald-400 mb-4">Desafio Flex-Align 🎯</h1>
+            <p class="text-gray-300 mb-6">Use os controles abaixo para aplicar as propriedades **`justify-content`** (Eixo Principal - Horizontal) e **`align-items`** (Eixo Cruzado - Vertical) no contêiner.</p>
+
+            <button onclick="startGame()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg shadow-lg mb-6 transition duration-150">
+                Iniciar Novo Desafio
+            </button>
+
+            <!-- Controles justify-content -->
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-400 mb-2">1. justify-content (Eixo Principal)</label>
+                <div id="justify-controls" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <!-- Botões serão inseridos via JS para manter o código limpo -->
+                </div>
+            </div>
+
+            <!-- Controles align-items -->
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-400 mb-2">2. align-items (Eixo Cruzado)</label>
+                <div id="align-controls" class="grid grid-cols-3 gap-2">
+                    <!-- Botões serão inseridos via JS para manter o código limpo -->
+                </div>
+            </div>
+            
+            <!-- NOVO BOTÃO DE CONFIRMAÇÃO -->
+            <button onclick="confirmPosition()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg shadow-lg mb-6 transition duration-150 transform hover:scale-[1.01] disabled:bg-gray-500 disabled:cursor-not-allowed">
+                Confirmar Posição
+            </button>
+
+            <p class="text-sm text-gray-500 mt-4">
+                **Dica:** O item deve cobrir o quadrado vermelho (Alvo) completamente para vencer!
+            </p>
+        </div>
+
+    </div>
+
+    <script>
+        // Variáveis globais
+        const flexContainer = document.getElementById('flex-container');
+        const playerItem = document.getElementById('player-item');
+        const goalItem = document.getElementById('goal-item');
+        const feedbackDiv = document.getElementById('feedback');
+        const scoreSpan = document.getElementById('score');
+        
+        // Estado do jogo
+        let currentGoal = { justify: '', align: '' };
+        let currentPlayer = { justify: 'justify-start', align: 'items-start' }; // Padrão inicial
+        let score = 0;
+        let gameActive = false;
+
+        // Mapeamento de propriedades Flexbox para classes Tailwind
+        const justifyOptions = [
+            { value: 'justify-start', label: 'Start' },
+            { value: 'justify-center', label: 'Center' },
+            { value: 'justify-end', label: 'End' },
+            { value: 'justify-between', label: 'Between' },
+            { value: 'justify-around', label: 'Around' },
+            { value: 'justify-evenly', label: 'Evenly' }
+        ];
+
+        const alignOptions = [
+            { value: 'items-start', label: 'Start' },
+            { value: 'items-center', label: 'Center' },
+            { value: 'items-end', label: 'End' }
+        ];
+
+        /**
+         * Gera um número aleatório.
+         * @param {number} max - O limite superior (exclusivo).
+         * @returns {number}
+         */
+        const getRandomIndex = (max) => Math.floor(Math.random() * max);
+
+        /**
+         * Remove classes Tailwind antigas e aplica as novas.
+         * @param {HTMLElement} element - O elemento para atualizar.
+         * @param {string} prefix - O prefixo da classe (ex: 'justify-' ou 'items-').
+         * @param {string} newClass - A nova classe a ser aplicada.
+         */
+        function applyClass(element, prefix, newClass) {
+            // Remove todas as classes existentes que correspondem ao prefixo
+            const classesToRemove = Array.from(element.classList).filter(c => c.startsWith(prefix));
+            element.classList.remove(...classesToRemove);
+            
+            // Adiciona a nova classe
+            if (newClass) {
+                element.classList.add(newClass);
+            }
+        }
+
+        /**
+         * Configura o alvo visual (o quadrado vermelho) de acordo com o goal.
+         */
+        function positionGoalItem() {
+            // Remove classes antigas do contêiner para o alvo
+            applyClass(flexContainer, 'justify-', currentGoal.justify);
+            applyClass(flexContainer, 'items-', currentGoal.align);
+
+            // Temporariamente, aplicamos as classes do alvo ao contêiner
+            // para que o navegador posicione o item do jogador no lugar exato do alvo
+            // para que possamos ler a posição do alvo e movê-lo para lá.
+
+            // Resetamos as classes do jogador e movemos o alvo.
+            // O jogador só terá o item no lugar certo quando aplicar as mesmas classes.
+            
+            // 1. Aplica o goal temporariamente ao contêiner
+            flexContainer.classList.remove(...justifyOptions.map(o => o.value));
+            flexContainer.classList.remove(...alignOptions.map(o => o.value));
+            flexContainer.classList.add(currentGoal.justify, currentGoal.align);
+
+            // 2. O item do jogador agora está na posição alvo. Lemos essa posição.
+            const playerRect = playerItem.getBoundingClientRect();
+            const containerRect = flexContainer.getBoundingClientRect();
+
+            // 3. Move o alvo (goal-item) para a posição exata do item do jogador
+            goalItem.style.left = `${playerRect.left - containerRect.left}px`;
+            goalItem.style.top = `${playerRect.top - containerRect.top}px`;
+            goalItem.style.opacity = '1'; // Torna o alvo visível
+            goalItem.classList.add('goal-pulse'); // Inicia a animação de pulso
+
+            // 4. Remove as classes do goal do contêiner e aplica as classes iniciais (start-start) do jogador
+            applyPlayerStyles(true);
+        }
+        
+        /**
+         * Aplica as classes do jogador ao contêiner flex e prepara para a confirmação.
+         * @param {boolean} isReset - Se for um reset, não exibe o feedback de "Ajuste concluído".
+         */
+        function applyPlayerStyles(isReset = false) {
+            // 1. Aplica as classes do jogador (current-player)
+            applyClass(flexContainer, 'justify-', currentPlayer.justify);
+            applyClass(flexContainer, 'items-', currentPlayer.align);
+            
+            // 2. Reseta Feedback e remove animações de sucesso/erro
+            playerItem.classList.remove('ring-4', 'ring-emerald-400', 'success-animation');
+            flexContainer.style.boxShadow = 'none';
+            
+            if (gameActive && !isReset) {
+                // Feedback visual para incentivar a confirmação
+                feedbackDiv.textContent = 'Ajuste concluído. Clique em CONFIRMAR POSIÇÃO!';
+                feedbackDiv.classList.remove('hidden', 'bg-emerald-200', 'text-emerald-800', 'bg-red-200', 'text-red-800', 'bg-yellow-200', 'text-yellow-800');
+                feedbackDiv.classList.add('bg-blue-200', 'text-blue-800'); 
+            } else if (isReset) {
+                 feedbackDiv.classList.add('hidden');
+            }
+            
+            // 3. Destaca os botões de controle
+            highlightControls();
+            
+            // 4. Habilita o botão de confirmação, pois o jogador moveu o item.
+            document.querySelector('button[onclick="confirmPosition()"]').disabled = false;
+        }
+
+        /**
+         * Verifica se o item do jogador está na posição alvo (acessada pelo botão Confirmar Posição).
+         */
+        function confirmPosition() {
+            if (!gameActive) return; // Não faz nada se o jogo não estiver ativo
+
+            // Desabilita o botão para evitar spam de cliques enquanto a resposta é processada
+            document.querySelector('button[onclick="confirmPosition()"]').disabled = true;
+            
+            const isJustifyCorrect = currentGoal.justify === currentPlayer.justify;
+            const isAlignCorrect = currentGoal.align === currentPlayer.align;
+
+            if (isJustifyCorrect && isAlignCorrect) {
+                gameActive = false;
+                score++;
+                scoreSpan.textContent = score;
+                
+                feedbackDiv.textContent = '🎉 Você Acertou! Excelente domínio do Flexbox!';
+                feedbackDiv.classList.remove('hidden', 'bg-red-200', 'text-red-800', 'bg-yellow-200', 'text-yellow-800', 'bg-blue-200', 'text-blue-800');
+                feedbackDiv.classList.add('bg-emerald-200', 'text-emerald-800');
+                playerItem.classList.add('ring-4', 'ring-emerald-400', 'success-animation'); // Aplica animação de sucesso
+                goalItem.classList.remove('goal-pulse'); // Remove pulso do alvo
+                
+                // Inicia o próximo desafio após um pequeno atraso
+                setTimeout(startGame, 2000);
+            } else {
+                 feedbackDiv.textContent = 'OPS! Eixo ' + (isJustifyCorrect ? 'Cruzado' : 'Principal') + ' incorreto. Tente de novo!';
+                feedbackDiv.classList.remove('hidden', 'bg-emerald-200', 'text-emerald-800', 'bg-yellow-200', 'text-yellow-800', 'bg-blue-200', 'text-blue-800');
+                feedbackDiv.classList.add('bg-red-200', 'text-red-800');
+                
+                // Animação de erro: box-shadow vermelho
+                flexContainer.style.boxShadow = '0 0 20px rgba(239, 68, 68, 0.8)';
+                setTimeout(() => {
+                    flexContainer.style.boxShadow = 'none'; // Remove após um breve período
+                }, 300);
+
+                // Re-habilita o botão para o jogador tentar novamente
+                document.querySelector('button[onclick="confirmPosition()"]').disabled = false;
+            }
+        }
+
+        /**
+         * Inicia um novo jogo ou um novo desafio.
+         */
+        function startGame() {
+            gameActive = true;
+            
+            // 1. Seleciona um novo alvo aleatório
+            const newJustify = justifyOptions[getRandomIndex(justifyOptions.length)].value;
+            const newAlign = alignOptions[getRandomIndex(alignOptions.length)].value;
+            
+            currentGoal.justify = newJustify;
+            currentGoal.align = newAlign;
+
+            // 2. Reseta a posição do jogador para o padrão (start-start)
+            currentPlayer.justify = 'justify-start';
+            currentPlayer.align = 'items-start';
+
+            // 3. Posiciona o alvo visual (quadrado vermelho)
+            positionGoalItem();
+            
+            // 4. Aplica os estilos iniciais do jogador (start-start)
+            applyPlayerStyles(true);
+            
+            // 5. Esconde o feedback e remove o destaque de vitória
+            feedbackDiv.classList.add('hidden');
+            playerItem.classList.remove('ring-4', 'ring-emerald-400', 'success-animation');
+            flexContainer.style.boxShadow = 'none';
+            
+            // 6. Desabilita o botão de confirmação até o jogador mover o item pela primeira vez
+            document.querySelector('button[onclick="confirmPosition()"]').disabled = true;
+        }
+
+        /**
+         * Cria e anexa os botões de controle dinamicamente.
+         */
+        function createControls() {
+            const justifyControls = document.getElementById('justify-controls');
+            const alignControls = document.getElementById('align-controls');
+            
+            // Botões de justify-content
+            justifyOptions.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option.label;
+                button.value = option.value;
+                button.className = 'flex-control-btn justify-btn bg-gray-600 hover:bg-indigo-500 text-gray-200 font-semibold py-2 px-3 rounded-md transition duration-150 text-sm';
+                button.onclick = () => {
+                    if (gameActive) {
+                        currentPlayer.justify = option.value;
+                        applyPlayerStyles();
+                    }
+                };
+                justifyControls.appendChild(button);
+            });
+
+            // Botões de align-items
+            alignOptions.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option.label;
+                button.value = option.value;
+                button.className = 'flex-control-btn align-btn bg-gray-600 hover:bg-indigo-500 text-gray-200 font-semibold py-2 px-3 rounded-md transition duration-150 text-sm';
+                button.onclick = () => {
+                    if (gameActive) {
+                        currentPlayer.align = option.value;
+                        applyPlayerStyles();
+                    }
+                };
+                alignControls.appendChild(button);
+            });
+        }
+        
+        /**
+         * Destaca o botão atualmente selecionado pelo jogador.
+         */
+        function highlightControls() {
+            document.querySelectorAll('.flex-control-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-500', 'ring-2', 'ring-offset-2', 'ring-offset-gray-800', 'ring-indigo-400');
+                btn.classList.add('bg-gray-600');
+            });
+
+            // Destaca o botão justify atual
+            const currentJustifyBtn = document.querySelector(`.justify-btn[value="${currentPlayer.justify}"]`);
+            if (currentJustifyBtn) {
+                currentJustifyBtn.classList.remove('bg-gray-600');
+                currentJustifyBtn.classList.add('bg-indigo-500', 'ring-2', 'ring-offset-2', 'ring-offset-gray-800', 'ring-indigo-400');
+            }
+
+            // Destaca o botão align atual
+            const currentAlignBtn = document.querySelector(`.align-btn[value="${currentPlayer.align}"]`);
+            if (currentAlignBtn) {
+                currentAlignBtn.classList.remove('bg-gray-600');
+                currentAlignBtn.classList.add('bg-indigo-500', 'ring-2', 'ring-offset-2', 'ring-offset-gray-800', 'ring-indigo-400');
+            }
+        }
+
+        // Inicialização: Cria os botões e inicia o primeiro desafio
+        window.onload = function() {
+            createControls();
+            startGame();
+        };
+
+        // Garante que o alvo seja reposicionado se a janela for redimensionada
+        window.onresize = positionGoalItem;
+
+    </script>
+</body>
+</html>
